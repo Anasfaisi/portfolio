@@ -16,7 +16,7 @@ const portfolio = {
   socials: [
     { label: "GitHub", href: "https://github.com/Anasfaisi" },
     { label: "LinkedIn", href: "https://linkedin.com/in/anasc01" },
-    { label: "X", href: "[PLACEHOLDER] https://x.com/Anasc008" },
+    { label: "X", href: "https://x.com/Anasc008" },
   ],
   nav: [
     { label: "Home", href: "#home" },

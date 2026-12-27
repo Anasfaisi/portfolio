@@ -4,6 +4,7 @@ description: The Agent follow the skill which help Agent what data to be shown a
 ---
 
 # My Skill
+
 - Keep the commenting simple where a new person to this code can understand quickly
 - Target: [file path, e.g. src/styles/navbar.css]
 - Role: [single responsibility, e.g. layout + visual tokens only]

@@ -581,3 +581,190 @@ a.hero-social-link:hover {
     transition: none;
   }
 }
+
+/* ===== Terminal ===== */
+.hero-terminal {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  border-radius: var(--radius-md);
+  background: rgba(12, 12, 20, 0.88);
+  border: 1px solid rgba(0, 212, 255, 0.25);
+  box-shadow:
+    0 0 0 1px rgba(0, 212, 255, 0.08),
+    0 18px 48px rgba(0, 0, 0, 0.45),
+    0 0 36px rgba(0, 212, 255, 0.14);
+}
+
+/* Keeps the terminal still when hovering so typing feels steady. */
+.hero-terminal:hover {
+  transform: none;
+  box-shadow:
+    0 0 0 1px rgba(0, 212, 255, 0.2),
+    0 18px 48px rgba(0, 0, 0, 0.5),
+    0 0 42px rgba(0, 212, 255, 0.2);
+}
+
+.terminal {
+  display: flex;
+  flex-direction: column;
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  color: var(--text-primary);
+  cursor: text;
+}
+
+.terminal-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.8rem 1rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.terminal-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.terminal-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+
+.terminal-dot--red {
+  background: #ff5f56;
+}
+
+.terminal-dot--yellow {
+  background: #ffbd2e;
+}
+
+.terminal-dot--green {
+  background: #27c93f;
+}
+
+.terminal-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.terminal-title {
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.terminal-subtitle {
+  font-family: var(--font-main);
+  font-size: 0.74rem;
+  line-height: 1.3;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+/* Fixed height with internal scroll keeps the Hero height stable as history grows. */
+.terminal-body {
+  height: 400px;
+  overflow-y: auto;
+  padding: 1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 212, 255, 0.35) transparent;
+}
+
+.terminal-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.terminal-body::-webkit-scrollbar-thumb {
+  background: rgba(0, 212, 255, 0.35);
+  border-radius: 999px;
+}
+
+.terminal-output {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+/* pre-wrap keeps indentation from commands like `help` while still wrapping long lines. */
+.terminal-line {
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.terminal-line--prompt {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.terminal-line--text {
+  color: var(--text-secondary);
+}
+
+.terminal-line--cyan {
+  color: var(--accent-cyan);
+}
+
+.terminal-line--purple {
+  color: var(--accent-purple);
+}
+
+.terminal-line--muted {
+  color: var(--text-muted);
+}
+
+.terminal-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.terminal-prompt {
+  flex-shrink: 0;
+  color: var(--accent-cyan);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.terminal-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  color: var(--text-primary);
+  caret-color: var(--accent-cyan);
+}
+
+@media (max-width: 960px) {
+  .hero-terminal {
+    max-width: 620px;
+    margin: 0 auto;
+  }
+}
+
+@media (max-width: 520px) {
+  .terminal {
+    font-size: 0.82rem;
+  }
+
+  .terminal-body {
+    height: 340px;
+    padding: 0.85rem 0.95rem;
+  }
+}

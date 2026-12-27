@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import portfolio from "../data/portfolio.js";
+import Terminal from "./Terminal.jsx";
 
 // Allow real links (http/https, root-relative, or hash anchors) and ignore placeholder text.
 function getSafeHref(rawHref) {
@@ -34,8 +35,6 @@ export default function Hero() {
 
   const currentRole = roles[roleIndex % Math.max(roles.length, 1)] ?? "";
   const resumeHref = getSafeHref(profile.resumeUrl);
-  const displayInitials =
-    profile.name?.trim().charAt(0).toUpperCase() || "?";
 
   return (
     <section id="home" className="hero" aria-label={portfolio.nav[0]?.label ?? "Home"}>
@@ -131,34 +130,15 @@ export default function Hero() {
           )}
         </motion.div>
 
-        {/* Glassmorphic monogram card showcasing initials and profile summary. */}
-        <motion.aside
-          className="hero-card glass-card"
-          aria-label="Profile highlight"
+        {/* Interactive terminal mounted in the right column of the hero grid. */}
+        <motion.div
+          className="hero-terminal glass-card"
           initial={{ opacity: 0, scale: 0.94, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.6, delay: 0.12, ease: "easeOut" }}
         >
-          <div className="hero-monogram" aria-hidden="true">
-            <span className="gradient-text">{displayInitials}</span>
-          </div>
-
-          <p className="hero-card-name">{profile.name || "Portfolio"} {profile.initials}</p>
-
-          {roles.length > 0 && (
-            <ul className="hero-card-roles">
-              {roles.map((role) => (
-                <li key={role} className="hero-role-pill">
-                  {role}
-                </li>
-              ))}
-            </ul>
-          )}
-
-          {profile.location && (
-            <p className="hero-location">{profile.location}</p>
-          )}
-        </motion.aside>
+          <Terminal />
+        </motion.div>
       </div>
 
       <a href="#about" className="hero-scroll" aria-label="Scroll to About section">
