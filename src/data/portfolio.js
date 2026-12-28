@@ -36,7 +36,7 @@ const portfolio = {
   ],
   education: [
     {
-      Institute: "Brototype",
+      institute: "Brototype",
       credential: "Web development using MERN",
       years: "2024 — 2025",
       description: "Completed a intensive web development program focusing on MERN stack with hands on projects.",
@@ -64,10 +64,17 @@ const portfolio = {
     { name: "PostreSQL", group: "Database" },
 
   ],
+  // Services shown in the "What I do" section (order pairs with icons in About.jsx).
   services: [
     {
-      title: "[PLACEHOLDER] Service",
-      description: "[PLACEHOLDER] One-sentence service description.",
+      title: "Scalable Cloud Hosting & DevOps",
+      description:
+        "Deploying and hosting applications on scalable cloud infrastructure using AWS, Docker, Kubernetes, and DevOps automation.",
+    },
+    {
+      title: "End-to-End Application Development",
+      description:
+        "Building full-stack web applications from database design and backend APIs to responsive front-end interfaces with the MERN stack.",
     },
   ],
   projects: {
@@ -96,6 +103,8 @@ const portfolio = {
     email: "anasofficial008@gmail.com",
     location: "Palakkad, kerala, India",
     pitch: "I'm a DevOps enthusiast with a knack for building robust, scalable, and efficient systems. I combine hands-on experience in DevOps tools and technologies with a strong understanding of MERN stack to bridge the gap between development and operations. My goal is to streamline workflows, enhance collaboration, and deliver high-quality solutions that drive real business value.",
+    // Leave empty for mailto: fallback. Add a Web3Forms access key later to submit directly.
+    accessKey: "",
   },
 };
 
