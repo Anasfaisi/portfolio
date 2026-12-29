@@ -1,6 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import portfolio from "../data/portfolio.js";
+import {
+  CONTACT_LIMITS,
+  buildSafeMailtoUrl,
+  getRemainingCooldownMs,
+  getSafeAccessKey,
+  getSafeEmail,
+  getSafeHref,
+  recordSubmitTimestamp,
+  validateContactForm,
+} from "../utils/contactSecurity.js";
 
 // Shared scroll reveal animation: fades columns in once on scroll.
 const revealAnimation = {
@@ -9,28 +19,6 @@ const revealAnimation = {
   viewport: { once: true, amount: 0.15 },
   transition: { duration: 0.45, ease: "easeOut" },
 };
-
-// Allows real http(s) links and ignores empty or placeholder entries.
-function getSafeHref(rawHref) {
-  if (typeof rawHref !== "string") return null;
-  const trimmed = rawHref.trim();
-  if (!trimmed || trimmed.startsWith("[PLACEHOLDER]")) return null;
-  const isAllowed =
-    trimmed.startsWith("https://") ||
-    trimmed.startsWith("http://") ||
-    trimmed.startsWith("/");
-  return isAllowed ? trimmed : null;
-}
-
-// Ensures mailto: links only use a valid-looking, non-placeholder email.
-function getSafeEmail(rawEmail) {
-  if (typeof rawEmail !== "string") return null;
-  const trimmed = rawEmail.trim();
-  if (!trimmed || trimmed.startsWith("[PLACEHOLDER]") || !trimmed.includes("@")) {
-    return null;
-  }
-  return trimmed;
-}
 
 function MailIcon() {
   return (
@@ -155,12 +143,25 @@ export default function Contact() {
   const contactEmail = getSafeEmail(contact.email ?? portfolio.profile?.email);
   const location = contact.location?.trim() || portfolio.profile?.location?.trim() || "";
   const pitch = contact.pitch?.trim() || "";
-  const accessKey =
-    typeof contact.accessKey === "string" ? contact.accessKey.trim() : "";
+
+  // Prefer VITE_WEB3FORMS_KEY from env (still public in static builds) over hardcoded config.
+  const accessKey = getSafeAccessKey(
+    import.meta.env.VITE_WEB3FORMS_KEY || contact.accessKey
+  );
 
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
+  const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState({ type: "idle", text: "" });
   const isSubmitting = status.type === "submitting";
+
+  // Synchronous ref guards prevent double-submits before React re-renders.
+  const inFlightRef = useRef(false);
+  const formLoadedAtRef = useRef(0);
+
+  // Record mount time inside useEffect so rendering stays pure.
+  useEffect(() => {
+    formLoadedAtRef.current = Date.now();
+  }, []);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -172,37 +173,93 @@ export default function Contact() {
 
   async function handleSubmit(event) {
     event.preventDefault();
-    const name = formData.name.trim();
-    const email = formData.email.trim();
-    const message = formData.message.trim();
 
-    if (!name || !email || !message) {
-      setStatus({ type: "error", text: "Please fill in your name, email, and message." });
-      return;
-    }
+    // Prevent concurrent submissions from rapid clicks or repeated Enter presses.
+    if (inFlightRef.current) return;
 
-    // Default mode: open the visitor's email app when no Web3Forms key is configured.
-    if (!accessKey) {
-      if (!contactEmail) {
-        setStatus({
-          type: "error",
-          text: "Contact email is not configured yet in src/data/portfolio.js.",
-        });
-        return;
-      }
-
-      const subject = encodeURIComponent(`Portfolio inquiry from ${name}`);
-      const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
-      window.location.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;
+    // 1. Honeypot check: bots that fill hidden fields get a quiet fake success.
+    if (honeypot.trim() !== "") {
+      setFormData({ name: "", email: "", message: "" });
+      setHoneypot("");
       setStatus({
         type: "success",
-        text: "Opening your email app with your message ready to send.",
+        text: "Thanks for reaching out! Your request has been processed.",
       });
       return;
     }
 
-    // Web3Forms mode: submits directly when contact.accessKey is set.
+    // 2. Minimum fill-time check: flags instant automated submissions.
+    const now = Date.now();
+    if (
+      formLoadedAtRef.current > 0 &&
+      now - formLoadedAtRef.current < CONTACT_LIMITS.MIN_FILL_TIME_MS
+    ) {
+      setStatus({
+        type: "error",
+        text: "Please take a moment to review your message before sending.",
+      });
+      return;
+    }
+
+    // 3. Client-side cooldown check: limits accidental or scripted spam bursts.
+    const remainingMs = getRemainingCooldownMs(now);
+    if (remainingMs > 0) {
+      const waitSeconds = Math.ceil(remainingMs / 1000);
+      setStatus({
+        type: "error",
+        text: `Please wait ${waitSeconds} seconds before sending another message.`,
+      });
+      return;
+    }
+
+    // 4. Strict sanitization and length/format validation (runs even if HTML rules are bypassed).
+    const validation = validateContactForm(formData);
+    if (!validation.valid) {
+      setStatus({ type: "error", text: validation.error });
+      return;
+    }
+
+    const { name, email, message } = validation.sanitized;
+
+    // Default mode: open the visitor's email app when no Web3Forms key is configured.
+    if (!accessKey) {
+      const mailtoResult = buildSafeMailtoUrl({
+        to: contactEmail,
+        name,
+        email,
+        message,
+      });
+
+      if (!mailtoResult.ok) {
+        setStatus({ type: "error", text: mailtoResult.error });
+        return;
+      }
+
+      inFlightRef.current = true;
+      try {
+        recordSubmitTimestamp(now);
+        formLoadedAtRef.current = now;
+        window.location.href = mailtoResult.url;
+        setStatus({
+          type: "success",
+          text: "Opening your email app with your message ready to send.",
+        });
+      } finally {
+        inFlightRef.current = false;
+      }
+      return;
+    }
+
+    // Web3Forms mode: submits directly with timeout, omitted credentials, and strict response checks.
+    inFlightRef.current = true;
     setStatus({ type: "submitting", text: "Sending message..." });
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(
+      () => controller.abort(),
+      CONTACT_LIMITS.REQUEST_TIMEOUT_MS
+    );
+
     try {
       const response = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
@@ -210,32 +267,58 @@ export default function Contact() {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
+        credentials: "omit",
+        referrerPolicy: "no-referrer",
+        signal: controller.signal,
         body: JSON.stringify({
           access_key: accessKey,
+          botcheck: honeypot,
           name,
           email,
           message,
         }),
       });
 
-      const result = await response.json();
-      if (response.ok && result?.success) {
+      const contentType = response.headers.get("content-type") || "";
+      const isJson = contentType.toLowerCase().includes("application/json");
+      const result = isJson ? await response.json() : null;
+
+      if (response.ok && result?.success === true) {
+        recordSubmitTimestamp(Date.now());
+        formLoadedAtRef.current = Date.now();
         setFormData({ name: "", email: "", message: "" });
+        setHoneypot("");
         setStatus({
           type: "success",
           text: "Thanks for reaching out! Your message has been sent.",
         });
+      } else if (response.status === 429) {
+        setStatus({
+          type: "error",
+          text: "Too many messages sent recently. Please wait a minute and try again.",
+        });
+      } else {
+        // Avoid displaying untrusted external API strings verbatim to users.
+        setStatus({
+          type: "error",
+          text: "Could not send message right now. Please try again or email me directly.",
+        });
+      }
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        setStatus({
+          type: "error",
+          text: "Request timed out. Please try again or email me directly.",
+        });
       } else {
         setStatus({
           type: "error",
-          text: result?.message || "Could not send message. Please try again.",
+          text: "Network error while sending. Please try again or email me directly.",
         });
       }
-    } catch {
-      setStatus({
-        type: "error",
-        text: "Network error while sending. Please try again or email me directly.",
-      });
+    } finally {
+      clearTimeout(timeoutId);
+      inFlightRef.current = false;
     }
   }
 
@@ -314,6 +397,22 @@ export default function Contact() {
           onSubmit={handleSubmit}
           {...revealAnimation}
         >
+          {/* Hidden honeypot input ignored by real visitors, often filled by bots */}
+          <div className="contact-hp" aria-hidden="true">
+            <label htmlFor="contact-botcheck">Leave this field empty</label>
+            <input
+              id="contact-botcheck"
+              name="botcheck"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              data-1p-ignore="true"
+              data-lpignore="true"
+              value={honeypot}
+              onChange={(event) => setHoneypot(event.target.value)}
+            />
+          </div>
+
           <div className="contact-field">
             <label htmlFor="contact-name" className="contact-label">
               Name
@@ -326,6 +425,8 @@ export default function Contact() {
               placeholder="Your name"
               value={formData.name}
               onChange={handleChange}
+              minLength={CONTACT_LIMITS.NAME_MIN}
+              maxLength={CONTACT_LIMITS.NAME_MAX}
               required
               disabled={isSubmitting}
               autoComplete="name"
@@ -344,6 +445,7 @@ export default function Contact() {
               placeholder="you@example.com"
               value={formData.email}
               onChange={handleChange}
+              maxLength={CONTACT_LIMITS.EMAIL_MAX}
               required
               disabled={isSubmitting}
               autoComplete="email"
@@ -351,9 +453,14 @@ export default function Contact() {
           </div>
 
           <div className="contact-field">
-            <label htmlFor="contact-message" className="contact-label">
-              Message
-            </label>
+            <div className="contact-label-row">
+              <label htmlFor="contact-message" className="contact-label">
+                Message
+              </label>
+              <span className="contact-counter" aria-live="off">
+                {formData.message.length} / {CONTACT_LIMITS.MESSAGE_MAX}
+              </span>
+            </div>
             <textarea
               id="contact-message"
               name="message"
@@ -362,6 +469,8 @@ export default function Contact() {
               placeholder="Write your message..."
               value={formData.message}
               onChange={handleChange}
+              minLength={CONTACT_LIMITS.MESSAGE_MIN}
+              maxLength={CONTACT_LIMITS.MESSAGE_MAX}
               required
               disabled={isSubmitting}
             />
@@ -378,8 +487,8 @@ export default function Contact() {
           {status.text && (
             <p
               className={`contact-status contact-status--${status.type}`}
-              role="status"
-              aria-live="polite"
+              role={status.type === "error" ? "alert" : "status"}
+              aria-live={status.type === "error" ? "assertive" : "polite"}
             >
               {status.text}
             </p>

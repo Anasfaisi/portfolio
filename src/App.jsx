@@ -4,6 +4,7 @@ import About from "./components/About.jsx";
 import Experience from "./components/Experience.jsx";
 import Projects from "./components/Projects.jsx";
 import Contact from "./components/Contact.jsx";
+import Footer from "./components/Footer.jsx";
 import portfolio from "./data/portfolio.js";
 
 // Keep dark mode locked on load since light theme toggle is skipped.
@@ -39,6 +40,7 @@ export default function App() {
           <Contact />
         </section>
       </main>
+      <Footer />
     </>
   );
 }
