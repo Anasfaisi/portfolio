@@ -19,6 +19,7 @@ The contact section was reviewed against OWASP principles:
 - **OWASP Cheat Sheets** — Input Validation, Cross-Site Scripting Prevention, Email Header / `mailto:` Injection Prevention, Unvalidated Redirects and Forwards, Automated Threats (Anti-Automation)
 
 Each check used two steps:
+
 1. **Static code inspection** of `Contact.jsx`, `portfolio.js`, and `index.html`.
 2. **Offline adversarial input testing** in Node.js against the original validation functions first, and then against the hardened `src/utils/contactSecurity.js` module.
 
@@ -26,24 +27,25 @@ Each check used two steps:
 
 ## 2. Findings Summary
 
-| ID | OWASP Category | Severity | Issue | Pre-Fix Result | Post-Fix Status |
-| --- | --- | --- | --- | --- | --- |
-| SEC-01 | A03: Injection | High | Weak `getSafeEmail()` allowed `mailto:` query/header injection & invalid addresses | Bypassed by `@`, query strings, CRLF, and BiDi chars | Fixed |
-| SEC-02 | A01 / A03: URI Validation | Medium | `getSafeHref()` allowed protocol-relative, backslash-normalized, `http://`, userinfo, and control-char URLs | Bypassed by `//evil.example`, `/\evil.example`, userinfo, `\n` | Fixed |
-| SEC-03 | A03: Injection / Spoofing | Medium | No CRLF, null-byte, zero-width, or BiDi control-character sanitization on form inputs | Accepted raw `\r\n`, `\x00`, `\u200B`, `\u202E` | Fixed |
-| SEC-04 | A03 / A04: Unbounded Input | Medium | Missing `minLength` / `maxLength` and no `mailto:` total URL length cap | Allowed oversized payloads causing broken `mailto:` handoff or wasted bandwidth | Fixed |
-| SEC-05 | A04: Insecure Design | Medium | No anti-automation defenses (honeypot, fill-time check, client cooldown) | Instant automated repeat submits allowed | Fixed (defense-in-depth; server-side still needed for API mode) |
-| SEC-06 | A04: Insecure Design | Low | Double-submit race condition (async React state only) | Rapid submits before re-render could fire twice | Fixed (`useRef` lock) |
-| SEC-07 | A05: Security Misconfiguration | Medium | `fetch()` lacked timeout, `credentials: "omit"`, `referrerPolicy`, JSON `Content-Type` check, and safe error mapping | Hanging requests locked form; raw external API `result.message` rendered | Fixed |
-| SEC-08 | A05: Security Misconfiguration | Low | `accessKey` configuration lived only in tracked `src/data/portfolio.js` | Risk of someone accidentally pasting a private key into Git | Mitigated (`import.meta.env.VITE_WEB3FORMS_KEY` preferred) |
-| SEC-09 | A05: Security Misconfiguration | Info | Missing production HTTP security headers (CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) | Not set in static repo | Documented for hosting config (see Section 5) |
-| SEC-10 | A04: Privacy / Abuse | Info | Plaintext email exposed in `portfolio.js` and compiled bundle | Scrapers can harvest `anasofficial008@gmail.com` | Residual risk documented (see Section 5) |
+| ID     | OWASP Category                 | Severity | Issue                                                                                                                | Pre-Fix Result                                                                  | Post-Fix Status                                                 |
+| ------ | ------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| SEC-01 | A03: Injection                 | High     | Weak `getSafeEmail()` allowed `mailto:` query/header injection & invalid addresses                                   | Bypassed by `@`, query strings, CRLF, and BiDi chars                            | Fixed                                                           |
+| SEC-02 | A01 / A03: URI Validation      | Medium   | `getSafeHref()` allowed protocol-relative, backslash-normalized, `http://`, userinfo, and control-char URLs          | Bypassed by `//evil.example`, `/\evil.example`, userinfo, `\n`                  | Fixed                                                           |
+| SEC-03 | A03: Injection / Spoofing      | Medium   | No CRLF, null-byte, zero-width, or BiDi control-character sanitization on form inputs                                | Accepted raw `\r\n`, `\x00`, `\u200B`, `\u202E`                                 | Fixed                                                           |
+| SEC-04 | A03 / A04: Unbounded Input     | Medium   | Missing `minLength` / `maxLength` and no `mailto:` total URL length cap                                              | Allowed oversized payloads causing broken `mailto:` handoff or wasted bandwidth | Fixed                                                           |
+| SEC-05 | A04: Insecure Design           | Medium   | No anti-automation defenses (honeypot, fill-time check, client cooldown)                                             | Instant automated repeat submits allowed                                        | Fixed (defense-in-depth; server-side still needed for API mode) |
+| SEC-06 | A04: Insecure Design           | Low      | Double-submit race condition (async React state only)                                                                | Rapid submits before re-render could fire twice                                 | Fixed (`useRef` lock)                                           |
+| SEC-07 | A05: Security Misconfiguration | Medium   | `fetch()` lacked timeout, `credentials: "omit"`, `referrerPolicy`, JSON `Content-Type` check, and safe error mapping | Hanging requests locked form; raw external API `result.message` rendered        | Fixed                                                           |
+| SEC-08 | A05: Security Misconfiguration | Low      | `accessKey` configuration lived only in tracked `src/data/portfolio.js`                                              | Risk of someone accidentally pasting a private key into Git                     | Mitigated (`import.meta.env.VITE_WEB3FORMS_KEY` preferred)      |
+| SEC-09 | A05: Security Misconfiguration | Info     | Missing production HTTP security headers (CSP, HSTS, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`) | Not set in static repo                                                          | Documented for hosting config (see Section 5)                   |
+| SEC-10 | A04: Privacy / Abuse           | Info     | Plaintext email exposed in `portfolio.js` and compiled bundle                                                        | Scrapers can harvest `anasofficial008@gmail.com`                                | Residual risk documented (see Section 5)                        |
 
 ---
 
 ## 3. Detailed Test Methods & Observations
 
 ### SEC-01 — Weak Email Validation & `mailto:` Query/Header Injection
+
 - **OWASP:** A03:2021 Injection / Input Validation Cheat Sheet
 - **Method:** Passed malformed addresses into the original `getSafeEmail()` (`!trimmed.includes("@")`).
 - **Pre-fix observations:**
@@ -58,6 +60,7 @@ Each check used two steps:
 - **Post-fix observation:** All malformed inputs above return `null` and show a clear inline error.
 
 ### SEC-02 — Social Link URI Validation (`getSafeHref`)
+
 - **OWASP:** A01:2021 Broken Access Control / Unvalidated Redirects Cheat Sheet
 - **Method:** Passed URL edge cases into the original `getSafeHref()`.
 - **Pre-fix observations:**
@@ -73,6 +76,7 @@ Each check used two steps:
 - **Post-fix observation:** Only valid `https://` URLs (without credentials) and clean single-slash relative paths are accepted.
 
 ### SEC-03 — Control Characters, CRLF & Unicode BiDi Spoofing
+
 - **OWASP:** A03:2021 Injection
 - **Method:** Tested form values containing `\r\n`, `\x00`, `\x07`, zero-width spaces (`\u200B`, `\u200C`), and BiDi override characters (`\u202E`).
 - **Pre-fix observations:**
@@ -82,6 +86,7 @@ Each check used two steps:
 - **Post-fix observation:** Verified `sanitizeSingleLine("Alice\r\nBcc: evil@x.com\x00\u202E")` → `"Alice Bcc: evil@x.com"`; subject portion of `buildSafeMailtoUrl()` contains no `%0D` or `%0A`; invisible-only names are rejected.
 
 ### SEC-04 — Unbounded Input Lengths & `mailto:` Overflow
+
 - **OWASP:** A03:2021 / A04:2021 Insecure Design (Resource Exhaustion / DoS)
 - **Method:** Static inspection of `<input>`/`<textarea>` attributes and testing `buildSafeMailtoUrl()` with a 1,900-character message.
 - **Pre-fix observations:**
@@ -91,6 +96,7 @@ Each check used two steps:
 - **Post-fix observation:** Messages exceeding 2,000 chars are rejected by `validateContactForm()`; `mailto:` URIs exceeding 1,800 chars return a safe user-facing error instead of failing silently.
 
 ### SEC-05 — Anti-Automation & Spam Controls
+
 - **OWASP:** A04:2021 Insecure Design (OWASP Automated Threats)
 - **Method:** Static review of `handleSubmit()` and form markup.
 - **Pre-fix observations:**
@@ -105,12 +111,14 @@ Each check used two steps:
 - **Important limitation:** Client-side checks are defense-in-depth only. Attackers can bypass the browser entirely and POST directly to Web3Forms once an access key is enabled (see Section 5).
 
 ### SEC-06 — Double-Submit Race Condition
+
 - **OWASP:** A04:2021 Insecure Design
 - **Method:** Reviewed how `isSubmitting` was tracked.
 - **Pre-fix observation:** `isSubmitting` depended on React state (`status.type === "submitting"`), which updates asynchronously. Two rapid submits before a re-render could trigger duplicate requests or email drafts.
 - **Remediation:** Added a synchronous `inFlightRef = useRef(false)` guard released inside `finally`.
 
 ### SEC-07 — External API Fetch & Error-Handling Hardening
+
 - **OWASP:** A05:2021 Security Misconfiguration / A09:2021 Logging & Monitoring
 - **Method:** Reviewed `fetch("https://api.web3forms.com/submit", ...)` in `Contact.jsx`.
 - **Pre-fix observations:**
@@ -122,6 +130,7 @@ Each check used two steps:
 - **Remediation:** Added 10s `AbortController` timeout, `credentials: "omit"`, `referrerPolicy: "no-referrer"`, strict `application/json` check, `result?.success === true` check, safe generic error messages (including dedicated 429 and timeout messages), and `role="alert"` / `aria-live="assertive"` for errors.
 
 ### SEC-08 — Configuration / Secrets Hygiene
+
 - **OWASP:** A05:2021 Security Misconfiguration
 - **Method:** Reviewed `src/data/portfolio.js` (`contact.accessKey`).
 - **Observation:** `accessKey` is currently empty (`""`), so no secret is leaked today. While Web3Forms keys are public form identifiers by design, placing config directly in committed JS files can encourage accidentally committing private keys later.
