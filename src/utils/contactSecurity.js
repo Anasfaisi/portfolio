@@ -10,7 +10,6 @@ export const CONTACT_LIMITS = Object.freeze({
   MAILTO_MAX_URL: 1800, // Safe cross-browser/Windows mailto: length ceiling
   MIN_FILL_TIME_MS: 2500, // Fast submits under 2.5s are likely automated
   COOLDOWN_MS: 60000, // 60-second cooldown between successful submissions
-  REQUEST_TIMEOUT_MS: 10000, // 10-second timeout for external API requests
   COOLDOWN_STORAGE_KEY: "portfolio_contact_last_submit_ms",
 });
 
@@ -186,15 +185,6 @@ export function buildSafeMailtoUrl({ to, name, email, message }) {
   }
 
   return { ok: true, error: "", url };
-}
-
-// Checks whether a Web3Forms public access key looks clean (no whitespace/control chars).
-export function getSafeAccessKey(rawKey) {
-  if (typeof rawKey !== "string") return "";
-  const trimmed = stripInvisibleAndBidi(rawKey).trim();
-  if (!trimmed || trimmed.startsWith("[PLACEHOLDER]")) return "";
-  if (ALL_CONTROL_CHARS_PATTERN.test(trimmed) || /\s/.test(trimmed)) return "";
-  return trimmed;
 }
 
 // Reads the last submission time from memory + localStorage (safe if storage is blocked).

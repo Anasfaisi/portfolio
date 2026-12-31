@@ -5,7 +5,6 @@ import {
   CONTACT_LIMITS,
   buildSafeMailtoUrl,
   getRemainingCooldownMs,
-  getSafeAccessKey,
   getSafeEmail,
   getSafeHref,
   recordSubmitTimestamp,
@@ -144,15 +143,9 @@ export default function Contact() {
   const location = contact.location?.trim() || portfolio.profile?.location?.trim() || "";
   const pitch = contact.pitch?.trim() || "";
 
-  // Prefer VITE_WEB3FORMS_KEY from env (still public in static builds) over hardcoded config.
-  const accessKey = getSafeAccessKey(
-    import.meta.env.VITE_WEB3FORMS_KEY || contact.accessKey
-  );
-
   const [formData, setFormData] = useState({ name: "", email: "", message: "" });
   const [honeypot, setHoneypot] = useState("");
   const [status, setStatus] = useState({ type: "idle", text: "" });
-  const isSubmitting = status.type === "submitting";
 
   // Synchronous ref guards prevent double-submits before React re-renders.
   const inFlightRef = useRef(false);
@@ -166,12 +159,12 @@ export default function Contact() {
   function handleChange(event) {
     const { name, value } = event.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    if (status.type !== "idle" && status.type !== "submitting") {
+    if (status.type !== "idle") {
       setStatus({ type: "idle", text: "" });
     }
   }
 
-  async function handleSubmit(event) {
+  function handleSubmit(event) {
     event.preventDefault();
 
     // Prevent concurrent submissions from rapid clicks or repeated Enter presses.
@@ -221,103 +214,29 @@ export default function Contact() {
 
     const { name, email, message } = validation.sanitized;
 
-    // Default mode: open the visitor's email app when no Web3Forms key is configured.
-    if (!accessKey) {
-      const mailtoResult = buildSafeMailtoUrl({
-        to: contactEmail,
-        name,
-        email,
-        message,
-      });
+    // Open the visitor's email app with a validated mailto: link.
+    const mailtoResult = buildSafeMailtoUrl({
+      to: contactEmail,
+      name,
+      email,
+      message,
+    });
 
-      if (!mailtoResult.ok) {
-        setStatus({ type: "error", text: mailtoResult.error });
-        return;
-      }
-
-      inFlightRef.current = true;
-      try {
-        recordSubmitTimestamp(now);
-        formLoadedAtRef.current = now;
-        window.location.href = mailtoResult.url;
-        setStatus({
-          type: "success",
-          text: "Opening your email app with your message ready to send.",
-        });
-      } finally {
-        inFlightRef.current = false;
-      }
+    if (!mailtoResult.ok) {
+      setStatus({ type: "error", text: mailtoResult.error });
       return;
     }
 
-    // Web3Forms mode: submits directly with timeout, omitted credentials, and strict response checks.
     inFlightRef.current = true;
-    setStatus({ type: "submitting", text: "Sending message..." });
-
-    const controller = new AbortController();
-    const timeoutId = setTimeout(
-      () => controller.abort(),
-      CONTACT_LIMITS.REQUEST_TIMEOUT_MS
-    );
-
     try {
-      const response = await fetch("https://api.web3forms.com/submit", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        credentials: "omit",
-        referrerPolicy: "no-referrer",
-        signal: controller.signal,
-        body: JSON.stringify({
-          access_key: accessKey,
-          botcheck: honeypot,
-          name,
-          email,
-          message,
-        }),
+      recordSubmitTimestamp(now);
+      formLoadedAtRef.current = now;
+      window.location.href = mailtoResult.url;
+      setStatus({
+        type: "success",
+        text: "Opening your email app with your message ready to send.",
       });
-
-      const contentType = response.headers.get("content-type") || "";
-      const isJson = contentType.toLowerCase().includes("application/json");
-      const result = isJson ? await response.json() : null;
-
-      if (response.ok && result?.success === true) {
-        recordSubmitTimestamp(Date.now());
-        formLoadedAtRef.current = Date.now();
-        setFormData({ name: "", email: "", message: "" });
-        setHoneypot("");
-        setStatus({
-          type: "success",
-          text: "Thanks for reaching out! Your message has been sent.",
-        });
-      } else if (response.status === 429) {
-        setStatus({
-          type: "error",
-          text: "Too many messages sent recently. Please wait a minute and try again.",
-        });
-      } else {
-        // Avoid displaying untrusted external API strings verbatim to users.
-        setStatus({
-          type: "error",
-          text: "Could not send message right now. Please try again or email me directly.",
-        });
-      }
-    } catch (error) {
-      if (error?.name === "AbortError") {
-        setStatus({
-          type: "error",
-          text: "Request timed out. Please try again or email me directly.",
-        });
-      } else {
-        setStatus({
-          type: "error",
-          text: "Network error while sending. Please try again or email me directly.",
-        });
-      }
     } finally {
-      clearTimeout(timeoutId);
       inFlightRef.current = false;
     }
   }
@@ -428,7 +347,6 @@ export default function Contact() {
               minLength={CONTACT_LIMITS.NAME_MIN}
               maxLength={CONTACT_LIMITS.NAME_MAX}
               required
-              disabled={isSubmitting}
               autoComplete="name"
             />
           </div>
@@ -447,7 +365,6 @@ export default function Contact() {
               onChange={handleChange}
               maxLength={CONTACT_LIMITS.EMAIL_MAX}
               required
-              disabled={isSubmitting}
               autoComplete="email"
             />
           </div>
@@ -472,16 +389,11 @@ export default function Contact() {
               minLength={CONTACT_LIMITS.MESSAGE_MIN}
               maxLength={CONTACT_LIMITS.MESSAGE_MAX}
               required
-              disabled={isSubmitting}
             />
           </div>
 
-          <button
-            type="submit"
-            className="btn-primary contact-submit"
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? "Sending..." : accessKey ? "Send Message" : "Open Email Draft"}
+          <button type="submit" className="btn-primary contact-submit">
+            Open Email Draft
           </button>
 
           {status.text && (

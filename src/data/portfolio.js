@@ -103,8 +103,6 @@ const portfolio = {
     email: "anasofficial008@gmail.com",
     location: "Palakkad, kerala, India",
     pitch: "I'm a DevOps enthusiast with a knack for building robust, scalable, and efficient systems. I combine hands-on experience in DevOps tools and technologies with a strong understanding of MERN stack to bridge the gap between development and operations. My goal is to streamline workflows, enhance collaboration, and deliver high-quality solutions that drive real business value.",
-    // Leave empty for mailto: fallback. Add a Web3Forms access key later to submit directly.
-    accessKey: "",
   },
 };
 
